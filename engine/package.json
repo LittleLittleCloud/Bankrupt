@@ -1,0 +1,21 @@
+{
+  "name": "notmybusiness-engine",
+  "version": "0.1.0",
+  "description": "《不是我的店》模拟引擎：从 YAML 卡牌直接导入，按 (商圈→区→店) 嵌套子市场模型逐月结算。",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "calibrate": "tsx src/calibrate.ts",
+    "play": "tsx src/play.ts"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
