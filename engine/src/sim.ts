@@ -4,11 +4,13 @@
 import { loadBrands, loadStorefronts, loadAreas } from './loader.js';
 import { buildArea, placePlayer } from './model.js';
 import { runGame, DEFAULT_CONFIG } from './game.js';
+import { loadMarketEventDeck } from './events.js';
 import { mulberry32 } from './rng.js';
 
 const brands = loadBrands();
 const stores = loadStorefronts();
 const areas = loadAreas();
+const cfg = { ...DEFAULT_CONFIG, events: loadMarketEventDeck() };
 
 const brand = brands.get('潮牌小吃铺')!;
 const store = stores.get('大学城·食堂2楼')!;
@@ -23,7 +25,7 @@ function detail(seed: number) {
   console.log(`适配基础分=${info.fit} 开店投资=${info.openInvest.toFixed(1)}万 ` +
     `自有可投=${info.selfFunded.toFixed(1)}万 → 开局运营现金=${info.startCash.toFixed(1)}万` +
     (info.capped ? '（受3月运营现金上限约束，多余闲钱不进游戏）' : ''));
-  const g = runGame(area, player, mulberry32(seed));
+  const g = runGame(area, player, mulberry32(seed), cfg);
   for (const r of g.records) {
     const p = r.result;
     console.log(`月${String(r.month).padStart(2)} [${r.event}] ` +
@@ -44,7 +46,7 @@ function montecarlo(n: number) {
   for (let i = 0; i < n; i++) {
     const area = buildArea(areas.get('大学城')!);
     const { player } = placePlayer(area, brand, store);
-    const g = runGame(area, player, mulberry32(1000 + i));
+    const g = runGame(area, player, mulberry32(1000 + i), cfg);
     if (g.bankruptMonth) dead.push(g.bankruptMonth);
     else survived++;
   }

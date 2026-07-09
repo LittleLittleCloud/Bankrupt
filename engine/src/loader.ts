@@ -10,7 +10,7 @@ import {
   Brand, Storefront, Zone, TradeAreaDef, BackgroundShop,
 } from './types.js';
 import {
-  BrandYamlSchema, StorefrontYamlSchema, TradeAreaYamlSchema,
+  BrandYamlSchema, StorefrontYamlSchema, TradeAreaYamlSchema, MarketEventYamlSchema, MarketEventYaml,
 } from './schemas.js';
 
 // cards/ 目录（相对本文件：engine/src → ../../cards）
@@ -60,6 +60,7 @@ export function loadBrands(): Map<string, Brand> {
       conv: js['转化率'],
       margin: js['毛利率'],
       posCoef: js['定位系数'],
+      posTags: toSet(js['定位']),
       fitGood: toSet(fit['良配']),
       fitBad: toSet(fit['错配']),
       fitDead: toSet(fit['死配']),
@@ -118,4 +119,10 @@ export function loadAreas(): Map<string, TradeAreaDef> {
     });
   }
   return out;
+}
+
+/** 加载市场事件卡定义（按名称排序，保证抽卡确定性）。 */
+export function loadEventDefs(): MarketEventYaml[] {
+  return readYamlDir('市场事件', MarketEventYamlSchema)
+    .sort((a, b) => a['名称'].localeCompare(b['名称'], 'zh'));
 }

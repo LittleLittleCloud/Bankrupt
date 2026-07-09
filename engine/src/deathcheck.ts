@@ -1,12 +1,16 @@
 // 死亡校准：对各商圈的「劣势铺面 + 良配便宜品牌」跑被动蒙特卡洛，验证多数约半年内倒闭。
 import { loadBrands, loadStorefronts, loadAreas } from './loader.js';
 import { buildArea, placePlayer, recommendLoan } from './model.js';
-import { runGame } from './game.js';
+import { runGame, DEFAULT_CONFIG } from './game.js';
+import { loadMarketEventDeck } from './events.js';
 import { mulberry32 } from './rng.js';
 
 const brands = loadBrands();
 const stores = loadStorefronts();
 const areas = loadAreas();
+const deck = loadMarketEventDeck();
+const cfg = { ...DEFAULT_CONFIG, events: deck };
+console.log(`（市场事件牌堆：${deck.length} 张，来自 YAML）`);
 
 // [商圈, 劣势铺面, 便宜品牌] —— 应半年左右倒闭
 const CASES: [string, string, string][] = [
@@ -29,7 +33,7 @@ function montecarlo(areaName: string, storeName: string, brandKey: string, n = 2
   for (let i = 0; i < n; i++) {
     const area = buildArea(areas.get(areaName)!);
     const { player } = placePlayer(area, brand, store, loan);
-    const g = runGame(area, player, mulberry32(1000 + i));
+    const g = runGame(area, player, mulberry32(1000 + i), cfg);
     if (g.bankruptMonth) dead.push(g.bankruptMonth); else survived++;
   }
   dead.sort((a, b) => a - b);

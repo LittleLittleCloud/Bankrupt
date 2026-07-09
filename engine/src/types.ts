@@ -12,6 +12,7 @@ export interface Brand {
   conv: number;         // 转化率 0-1
   margin: number;       // 毛利率 0-1
   posCoef: number;      // 定位系数
+  posTags: Set<string>; // 定位标签（网红/性价比/精品/社区经营/加盟…）
   fitGood: Set<string>;
   fitBad: Set<string>;
   fitDead: Set<string>;
@@ -68,8 +69,11 @@ export interface Shop {
 
   // 背景/对手：直接固定吸引力
   fixedA: number | null;
-  decay: number;        // 每月吸引力衰减（对手新鲜感）
-  exitBelow: number;    // 衰减到该值以下退场
+  decay: number;        // 每月新鲜度衰减率（<1 表示逐月变旧；1 表示不衰减）
+  exitBelow: number;    // 有效吸引力(fixedA×新鲜度)低于该值则退场
+  freshness?: number;   // 新鲜度乘数（作用于 A，默认 1）
+  baseA?: number | null;// 背景店原始吸引力（关店后按此补位）
+  churn?: boolean;      // 退场后是否由新店补位（背景店=true，对手=false）
 
   // 玩家店
   brand: Brand | null;
@@ -91,6 +95,14 @@ export interface Shop {
   marginDeltaTemp: number; // 毛利率临时加减（每月清空）
   spend: number;        // 当月花费（万）
   alive: boolean;
+
+  // 出牌系统扩展状态
+  posTags?: Set<string>;   // 定位标签（网红/性价比/精品/正餐/社区经营/加盟…），来自品牌卡
+  effLevel?: number;       // 人效等级（默认 0）：每级令人工 ×(1-0.05)，下限 0.6
+  flags?: Set<string>;     // 状态标记（如「食安免疫」「融资」「价格战」）
+  investorShare?: number;  // 投资人分成比例（融资机会，默认 0）
+  opsCardsUsed?: number;   // 已使用运营决策卡数量（扩张管理系数关键）
+  ptCategory?: string;     // 该店品类冗余（跨店结算便捷）
 }
 
 /** 月供 = 贷款额 × 3%（含本息，约 36 期）。 */

@@ -21,12 +21,13 @@ function wordCoef(s: Shop): number {
   return 1 + (s.brandVal - 5) * 0.05 + (s.wordVal - 5) * 0.05;
 }
 
-/** 一家店当月吸引力 A */
+/** 一家店当月吸引力 A（含新鲜度衰减层） */
 export function attractiveness(s: Shop): number {
-  if (s.fixedA !== null) return s.fixedA * s.mktMult;
+  const fresh = s.freshness ?? 1;
+  if (s.fixedA !== null) return s.fixedA * fresh * s.mktMult;
   const b = s.brand!;
   const st = s.store!;
-  return s.fitBase * b.posCoef * wordCoef(s) * st.posFactor * s.mktMult;
+  return s.fitBase * b.posCoef * wordCoef(s) * st.posFactor * fresh * s.mktMult;
 }
 
 /** 适配基础分：死配 > 错配 > 良配 优先取最坏命中项。 */
@@ -74,7 +75,8 @@ export function settleMonth(area: TradeArea): Map<string, ShopResult> {
       const margin = b.margin + s.marginDelta + s.marginDeltaTemp;
       const gross = revenue * margin;
       const payment = monthlyPayment(s);
-      const fixed = s.store!.rent + b.labor + b.utility + payment + s.extraFixed;
+      const laborMult = Math.max(0.6, 1 - 0.05 * (s.effLevel ?? 0));
+      const fixed = s.store!.rent + b.labor * laborMult + b.utility + payment + s.extraFixed;
       const profit = gross - fixed - s.spend;
       s.cash += profit;
       results.set(s.name, {
@@ -85,11 +87,17 @@ export function settleMonth(area: TradeArea): Map<string, ShopResult> {
     }
   }
 
-  // 月末演化：对手衰减/退场；清空本月临时修正
+  // 月末演化：全市场新鲜度衰减（衰到地板即止）；背景店衰到 0.7 关店换新，对手耗尽离场；清空临时修正
+  const FRESH_FLOOR = 0.6;
+  const born: Shop[] = [];
   for (const s of alive) {
+    s.freshness = Math.max(FRESH_FLOOR, (s.freshness ?? 1) * s.decay);
     if (s.fixedA !== null && s.decay !== 1.0) {
-      s.fixedA *= s.decay;
-      if (s.fixedA <= s.exitBelow) s.alive = false;
+      const exitFresh = s.churn ? 0.7 : FRESH_FLOOR; // 背景店市场流转门槛高于地板；对手衰到地板离场
+      if ((s.freshness ?? 1) <= exitFresh) {
+        s.alive = false;
+        if (s.churn && s.baseA != null) born.push(makeFreshBackground(s));
+      }
     }
     s.mktMult = 1.0;
     s.flowMult = 1.0;
@@ -98,15 +106,26 @@ export function settleMonth(area: TradeArea): Map<string, ShopResult> {
     s.marginDeltaTemp = 0.0;
     s.spend = 0.0;
   }
+  for (const b of born) area.shops.push(b);
 
   return results;
 }
 
-/** 用背景店构造一个新的商圈实例（含 state）。 */
+/** 背景店关店后补位：同吸引力、满新鲜度的新店（市场流转）。 */
+function makeFreshBackground(s: Shop): Shop {
+  return {
+    ...s, name: `${s.name.replace(/·新\d*$/, '')}·新`, alive: true,
+    fixedA: s.baseA!, freshness: 1.0,
+    mktMult: 1, flowMult: 1, convMult: 1, priceMultTemp: 1, marginDeltaTemp: 0, spend: 0,
+  };
+}
+
+/** 用背景店构造一个新的商圈实例（含 state）。背景店也逐月变旧、到底线关店换新（市场流转）。 */
 export function buildArea(def: TradeAreaDef): TradeArea {
   const shops: Shop[] = def.background.map((bg: BackgroundShop) => ({
     name: bg.name, zone: bg.zone, isPlayer: false,
-    fixedA: bg.fixedA, decay: 1.0, exitBelow: 0,
+    fixedA: bg.fixedA, decay: 0.92, exitBelow: Math.round(bg.fixedA * 0.7),
+    freshness: 1.0, baseA: bg.fixedA, churn: true,
     brand: null, store: null, brandVal: 5, wordVal: 5, cash: 0, loan: 0, fitBase: 0, extraFixed: 0,
     mktMult: 1, flowMult: 1, convMult: 1, priceMult: 1, marginDelta: 0,
     priceMultTemp: 1, marginDeltaTemp: 0, spend: 0, alive: true,
@@ -155,11 +174,13 @@ export function placePlayer(
   const startCash = Math.min(selfFunded, cap);
   const player: Shop = {
     name: `[玩家]${brand.name}`, zone: st.zone, isPlayer: true,
-    fixedA: null, decay: 1.0, exitBelow: 0,
+    fixedA: null, decay: 0.92, exitBelow: 0, freshness: 1.0, baseA: null, churn: false,
     brand, store: st, brandVal: brand.brand0, wordVal: brand.word0,
     cash: startCash, loan, fitBase: fit, extraFixed: 0,
     mktMult: 1, flowMult: 1, convMult: 1, priceMult: 1, marginDelta: 0,
     priceMultTemp: 1, marginDeltaTemp: 0, spend: 0, alive: true,
+    posTags: new Set(brand.posTags), effLevel: 0, flags: new Set<string>(),
+    investorShare: 0, opsCardsUsed: 0, ptCategory: brand.category,
   };
   area.shops.push(player);
   return { player, info: { fit, openInvest, startCash, selfFunded, capped: selfFunded > cap, canOpen, shortfall } };

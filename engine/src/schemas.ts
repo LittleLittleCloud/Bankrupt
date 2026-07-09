@@ -78,3 +78,33 @@ export const TradeAreaYamlSchema = z.object({
 });
 
 export type TradeAreaYaml = z.infer<typeof TradeAreaYamlSchema>;
+
+// ─── 市场事件卡 ───────────────────────────────────────────
+// 声明式效果 DSL：每条效果作用于一个目标，可按玩家品类分支/加成。
+const EventEffectYamlSchema = z.object({
+  目标: z.enum([
+    '月租', '固定成本', '品牌', '口碑',        // 永久状态（加）
+    '毛利率',                                   // 临时（加，pp）
+    '客单价', '客流', '转化率', '吸引力',        // 临时（乘）
+    '生成竞争者',
+  ]),
+  值: z.number().optional(),                     // 基础值
+  持续: z.number().int().positive().optional(),  // 临时效果生效月数（默认 1）
+  品类值: z.record(z.string(), z.number()).optional(), // 按品类取值（覆盖「值」）
+  默认: z.number().optional(),                   // 品类值未命中时的取值
+  品类加成: z.object({ 品类: z.array(z.string()), 值: z.number() }).optional(), // 命中品类则叠加
+  掷骰: z.object({                               // 生成竞争者用
+    阈值: z.number(), 低吸引力: z.number(), 高吸引力: z.number(),
+    低名: z.string().optional(), 高名: z.string().optional(),
+  }).optional(),
+});
+
+export const MarketEventYamlSchema = z.object({
+  类型: z.literal('市场事件'),
+  名称: z.string(),
+  权重: z.number().positive(),
+  卡面: z.string().optional(),
+  效果: z.array(EventEffectYamlSchema).default([]),
+});
+
+export type MarketEventYaml = z.infer<typeof MarketEventYamlSchema>;

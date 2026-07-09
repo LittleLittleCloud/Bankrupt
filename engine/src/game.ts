@@ -2,7 +2,7 @@
 
 import { Shop, ShopResult } from './types.js';
 import { TradeArea, settleMonth } from './model.js';
-import { GameCtx, TimedEffect, MarketEvent, drawEvent } from './events.js';
+import { GameCtx, TimedEffect, MarketEvent, drawEvent, MARKET_EVENTS } from './events.js';
 
 export interface MonthRecord {
   month: number;
@@ -22,6 +22,7 @@ export interface GameConfig {
   rentFactor: number;
   bankruptStreak: number; // 连续 N 月现金为负 → 倒闭
   playCard?: (ctx: GameCtx, month: number) => void; // 玩家每月决策（无操作则不传）
+  events?: MarketEvent[]; // 市场事件牌堆（默认内置；可传入 YAML 编译版）
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -73,7 +74,7 @@ export function runGame(
     };
 
     // 2) 抽市场事件并结算效果
-    const ev: MarketEvent = drawEvent(rng);
+    const ev: MarketEvent = drawEvent(rng, cfg.events ?? MARKET_EVENTS);
     ev.apply(ctx);
 
     // 3) 玩家决策（无操作则跳过）
